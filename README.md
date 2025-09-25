@@ -1,14 +1,16 @@
-# Stream Controller X - Linux Driver
+# Stream Controller X - Linux Configuration Tool
 
-An open-source Go driver for the Razer Stream Controller X (Loupedeck Live) on Linux.
+A Terminal UI (TUI) configuration application for the Razer Stream Controller X on Linux, built with clean architecture and domain-driven design.
 
 ## Features
 
-✅ **Full Device Support** - Complete control over Razer Stream Controller X  
-✅ **Button Detection** - Real-time monitoring of all 15 button press/release events  
-✅ **Display Control** - Draw images and colors to each individual button screen  
-✅ **Clean SDK** - Well-structured Go packages for easy integration  
-✅ **Example Apps** - Demo applications showing all functionality  
+✅ **Interactive TUI Configuration** - Easy-to-use terminal interface for button setup
+✅ **11,604+ Nerd Font Icons** - Visual icon browser with searchable glyph library
+✅ **Page-Based Layout System** - Organize buttons into multiple pages
+✅ **App-Specific Configurations** - Context-aware buttons for different applications
+✅ **Clean Architecture** - Domain-driven design with 4-layer architecture
+✅ **Configuration Migration** - Automatic migration from old razer-stream-deck configs
+✅ **Hardware Integration** - Real-time button press detection and display updates  
 
 ## Hardware Details
 
@@ -23,81 +25,120 @@ An open-source Go driver for the Razer Stream Controller X (Loupedeck Live) on L
 ### Prerequisites
 
 ```bash
-# Install USB utilities
-sudo pacman -S usbutils
+# Install required tools
+sudo pacman -S go git
 
-# Add user to required groups
+# Add user to required groups (for device access)
 sudo usermod -a -G dialout,input $USER
 # Log out and back in for group changes
 ```
 
-### Installation
+### Installation & Usage
 
 ```bash
+# Clone repository
 git clone https://github.com/bryan/stream-controller-x
 cd stream-controller-x
-go mod tidy
+
+# Build the application
+go build ./cmd/stream-controller-x
+
+# Launch TUI configuration interface
+sudo ./stream-controller-x --ui
+
+# Run as background daemon
+sudo ./stream-controller-x --daemon
+
+# Interactive mode (default)
+sudo ./stream-controller-x
 ```
 
-### Examples
+### Operating Modes
 
-```bash
-# Test display functionality  
-sudo go run cmd/test-display/main.go
+- **TUI Mode** (`--ui`): Interactive configuration interface
+- **Daemon Mode** (`--daemon`): Background service for hardware control
+- **Interactive Mode**: Combined daemon + configuration access
 
-# Interactive color demo with button presses
-sudo go run examples/color_demo.go
+## TUI Configuration Interface
 
-# Discover button mapping
-sudo go run cmd/button-discover/main.go
+### Button Configuration
+Configure buttons through the visual TUI interface:
 
-# Reset device if stuck
-sudo go run cmd/reset/main.go
+1. **Launch Configuration**: `sudo ./stream-controller-x --ui`
+2. **Navigate Pages/Apps**: Use Tab to cycle through sidebar options
+3. **Select Page/App**: Press Enter to view button grid
+4. **Edit Button**: Navigate to button with arrow keys, press Enter
+5. **Configure Button**: Fill out form with type, label, icon, and actions
+
+### Button Types Supported
+- **Command**: Execute shell commands or applications
+- **URL**: Open websites in default browser
+- **Keyboard**: Send keyboard shortcuts and key combinations
+- **Folder**: Open file manager to specific directories
+- **Clock**: Display current time with customizable format
+- **Page Navigation**: Switch between different button page layouts
+
+### Icon Selection
+Browse and search through 11,604+ Nerd Font icons:
+- Visual grid interface with real icon previews
+- Search by name or category
+- Instant preview in button configuration
+
+## Configuration Management
+
+### Automatic Migration
+Seamlessly migrates existing configurations from the original `razer-stream-deck` project:
+- Detects old config location: `~/.config/razer-stream-deck/config.yaml`
+- Automatically copies to new location: `~/.config/stream-controller-x/config.yaml`
+- Preserves all button configurations, pages, and app-specific settings
+- Maintains backward compatibility with existing setups
+
+### Configuration Structure
+```yaml
+pages:
+  - name: "Main Page"
+    description: "Primary button layout"
+    buttons:
+      - type: "command"
+        label: "Terminal"
+        icon: "nf-dev-terminal"
+        command: "gnome-terminal"
+
+apps:
+  - name: "Visual Studio Code"
+    executable: "code"
+    buttons:
+      - type: "keyboard"
+        label: "Save All"
+        keys: ["ctrl", "shift", "s"]
 ```
 
-## SDK Usage
+## Clean Architecture
 
-```go
-package main
+Built with 4-layer clean architecture following domain-driven design:
 
-import (
-    "image/color"
-    "github.com/bryan/stream-controller-x/pkg/device"
-)
-
-func main() {
-    // Create controller
-    controller, err := device.New()
-    if err != nil {
-        panic(err)
-    }
-    defer controller.Close()
-
-    // Handle button presses
-    controller.OnButtonPress(func(button int, pressed bool) {
-        if pressed {
-            controller.Display().DrawButtonColor(button, color.White)
-        } else {
-            controller.Display().DrawButtonColor(button, color.Red)
-        }
-    })
-
-    // Draw initial colors
-    for i := 0; i < 15; i++ {
-        controller.Display().DrawButtonColor(i, color.RGBA{255, 0, 0, 255})
-    }
-
-    select{} // Keep running
-}
+```
+internal/
+├── domain/primitives/         # Core domain events, errors, interfaces
+├── domain/config/            # Configuration business logic
+├── domain/device/            # Device business logic
+├── application/commands/     # Command pattern implementation
+├── application/config/       # High-level configuration services
+├── infrastructure/config/    # File-based persistence + icon services
+├── infrastructure/device/    # Hardware communication
+└── tui/                     # Clean presentation layer
+    ├── services.go          # Clean architecture integration
+    ├── clean_orchestrator.go # Event-driven orchestration
+    └── clean_action_handler.go # Domain-driven actions
 ```
 
-## Architecture
-
-- **`pkg/device/`** - Main controller interface combining display and input  
-- **`pkg/display/`** - Display management and image rendering
-- **`pkg/input/`** - HID input handling for button presses
-- **`examples/`** - Demo applications
-- **`cmd/`** - Utility tools (reset, test, discovery)
+### Key Components
+- **Domain Layer**: Pure business logic with no dependencies
+- **Application Layer**: Use cases and command coordination
+- **Infrastructure Layer**: File I/O, device communication, external services
+- **TUI Presentation Layer**: Bubble Tea interface following official patterns
+- **Event-Driven**: Unified event bus replaces callback patterns
+- **Command Pattern**: All business actions as executable commands
 
 ## Button Layout
 
@@ -137,27 +178,44 @@ var buttonIDs = map[byte]int{
 # Check if device is connected
 lsusb | grep 1532
 
-# Check permissions
+# Check permissions (user should be in dialout and input groups)
 ls -la /dev/ttyACM0 /dev/hidraw*
+groups $USER
 ```
 
-### Connection Issues
+### TUI Interface Issues
 ```bash
-# Reset device
-sudo go run cmd/reset/main.go
+# If TUI doesn't display properly
+sudo ./stream-controller-x --ui
 
-# Test basic connectivity
-sudo go run cmd/test-display/main.go
+# Check terminal size (minimum 80x24 recommended)
+tput cols; tput lines
+
+# Test without hardware connection
+./stream-controller-x --ui --no-device
+```
+
+### Configuration Issues
+```bash
+# Reset to default configuration
+rm ~/.config/stream-controller-x/config.yaml
+sudo ./stream-controller-x --ui
+
+# Check configuration file location
+ls -la ~/.config/stream-controller-x/
 ```
 
 ## Contributing
 
-This project reverse engineers the Razer Stream Controller X USB protocol. Contributions welcome for:
+This project provides TUI configuration for the Razer Stream Controller X. Contributions welcome for:
 
-- Additional device models
-- Image processing utilities  
-- Plugin system development
-- Cross-platform support
+- **TUI Enhancements**: New button types, improved forms, better navigation
+- **Icon System**: Additional icon sources, better search functionality
+- **Configuration**: Export/import features, template system, backup utilities
+- **Application Integration**: Better app detection, more automation features
+- **Architecture**: Clean architecture improvements, testing enhancements
+- **Device Support**: Additional Razer devices, improved hardware integration
+- **Cross-platform**: Windows and macOS support
 
 ## License
 
